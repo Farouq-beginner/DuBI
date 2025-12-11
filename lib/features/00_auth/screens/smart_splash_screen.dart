@@ -21,7 +21,6 @@ class _SmartSplashScreenState extends State<SmartSplashScreen>
 
   // State
   bool _isServerDown = false;
-  bool _isMultiLogin = false; // (Opsional: jika backend support flag ini)
 
   // Animation Controllers
   late AnimationController _rotateController;

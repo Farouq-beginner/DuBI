@@ -3,7 +3,7 @@ import 'question_model.dart';
 
 class Quiz {
   final int quizId;
-  final int courseId; // <-- PASTIKAN INI ADA
+  final int courseId;
   final String title;
   final String description;
   final int? duration;
@@ -11,7 +11,7 @@ class Quiz {
 
   Quiz({
     required this.quizId,
-    required this.courseId, // <-- PASTIKAN INI ADA
+    required this.courseId,
     required this.title,
     required this.description,
     this.duration,
@@ -21,14 +21,14 @@ class Quiz {
   factory Quiz.fromJson(Map<String, dynamic> json) {
     return Quiz(
       quizId: json['quiz_id'],
-      courseId: json['course_id'], // <-- PASTIKAN INI DIPARSING
+      courseId: json['course_id'],
       title: json['title'],
       description: json['description'] ?? '',
       duration: json['duration'],
       questions: json.containsKey('questions')
           ? (json['questions'] as List)
-              .map((qJson) => Question.fromJson(qJson))
-              .toList()
+                .map((qJson) => Question.fromJson(qJson))
+                .toList()
           : null,
     );
   }

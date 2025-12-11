@@ -51,22 +51,40 @@ class CourseProgressItem {
 // 3. Model untuk Riwayat Kuis Terbaru
 class RecentQuizAttempt {
   final int attemptId;
+  final int? quizId;
   final String quizTitle;
   final double score;
   final String completedAt;
 
   RecentQuizAttempt({
     required this.attemptId,
+    required this.quizId,
     required this.quizTitle,
     required this.score,
     required this.completedAt,
   });
 
   factory RecentQuizAttempt.fromJson(Map<String, dynamic> json) {
+    int? quizId;
+    String quizTitle = 'Kuis Dihapus';
+    
+    // Coba ambil dari json['quiz']
+    if (json['quiz'] != null) {
+      final quiz = json['quiz'] as Map<String, dynamic>;
+      quizId = quiz['id'] ?? quiz['quiz_id'];
+      quizTitle = quiz['title'] ?? 'Kuis Dihapus';
+    }
+    
+    // Fallback ke json['quiz_id'] jika quiz object tidak ada
+    if (quizId == null && json['quiz_id'] != null) {
+      quizId = json['quiz_id'];
+    }
+    
     return RecentQuizAttempt(
       attemptId: json['attempt_id'],
-      quizTitle: json['quiz'] != null ? json['quiz']['title'] : 'Kuis Dihapus',
-      score: double.parse(json['score'].toString()), // Konversi desimal/string
+      quizId: quizId,
+      quizTitle: quizTitle,
+      score: double.parse(json['score'].toString()),
       completedAt: json['completed_at'] ?? 'N/A',
     );
   }
@@ -90,8 +108,12 @@ class StudentDashboard {
     return StudentDashboard(
       userName: json['user_name'],
       statistics: DashboardStatistics.fromJson(json['statistics']),
-      courseProgress: (json['course_progress'] as List).map((i) => CourseProgressItem.fromJson(i)).toList(),
-      recentQuizHistory: (json['recent_quiz_history'] as List).map((i) => RecentQuizAttempt.fromJson(i)).toList(),
+      courseProgress: (json['course_progress'] as List)
+          .map((i) => CourseProgressItem.fromJson(i))
+          .toList(),
+      recentQuizHistory: (json['recent_quiz_history'] as List)
+          .map((i) => RecentQuizAttempt.fromJson(i))
+          .toList(),
     );
   }
 }

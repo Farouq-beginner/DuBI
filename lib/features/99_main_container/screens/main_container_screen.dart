@@ -314,11 +314,6 @@ class _MainContainerScreenState extends State<MainContainerScreen>
 
   @override
   Widget build(BuildContext context) {
-    // Ambil jumlah notifikasi dari Provider
-    final int unreadCount = Provider.of<AuthProvider>(
-      context,
-    ).unreadNotifications;
-
     return Scaffold(
       // 🌿 AppBar branding DuBI
       appBar: AppBar(

@@ -7,10 +7,15 @@ import 'quiz_screen.dart'; // Layar tujuan
 class QuizWelcomeScreen extends StatefulWidget {
   final int quizId;
   final String quizTitle;
+  final int? attemptId;
+  final bool isFinished;
+
   const QuizWelcomeScreen({
     Key? key,
     required this.quizId,
     required this.quizTitle,
+    this.attemptId,
+    this.isFinished = false,
   }) : super(key: key);
 
   @override

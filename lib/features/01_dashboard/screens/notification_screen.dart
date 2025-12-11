@@ -1,10 +1,13 @@
 // lib/features/01_dashboard/screens/notification_screen.dart
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/models/notification_model.dart';
+import '../../../core/models/student_dashboard_model.dart';
 import '../../../core/services/data_service.dart';
 import '../../../core/providers/auth_provider.dart';
 import 'package:intl/intl.dart';
+import '../../05_quiz/screens/quiz_welcome_screen.dart';
 
 class NotificationScreen extends StatefulWidget {
   const NotificationScreen({super.key});
@@ -21,56 +24,62 @@ class _NotificationScreenState extends State<NotificationScreen> {
   void initState() {
     super.initState();
     _dataService = DataService(context);
-    _notifFuture = _dataService.fetchNotifications();
-    _markAllAsRead(); // Otomatis tandai semua terbaca saat dibuka
+    _loadNotifications();
+    _markAllAsRead();
+  }
+
+  Future<void> _loadNotifications() async {
+    setState(() {
+      _notifFuture = _dataService.fetchNotifications();
+    });
   }
 
   Future<void> _markAllAsRead() async {
-    // Panggil API untuk tandai semua sudah dibaca
     await _dataService.markAllRead();
-    if (mounted) {
-      // Update badge notifikasi di AppBar utama agar hilang (jadi 0)
-      Provider.of<AuthProvider>(
-        context,
-        listen: false,
-      ).checkUnreadNotifications();
-    }
+
+    if (!mounted) return;
+
+    // Refresh badge notif di navbar utama
+    Provider.of<AuthProvider>(
+      context,
+      listen: false,
+    ).checkUnreadNotifications();
+
+    // Refresh list agar warna notif berubah menjadi "dibaca"
+    _loadNotifications();
   }
 
-  // --- Helper: Membuat Judul Grup (Hari ini, Kemarin, atau Tanggal) ---
+  // =============================
+  // Group Header Helper
+  // =============================
   String _getGroupHeader(String createdAt) {
-    // Parse string tanggal dari Laravel (contoh: 2025-11-26 14:30:00)
     final date = DateTime.tryParse(createdAt);
     if (date == null) return 'Lainnya';
 
     final now = DateTime.now();
-    // Kita hanya bandingkan Tanggal/Bulan/Tahun (abaikan jam)
     final today = DateTime(now.year, now.month, now.day);
-    final targetDate = DateTime(date.year, date.month, date.day);
+    final target = DateTime(date.year, date.month, date.day);
     final yesterday = today.subtract(const Duration(days: 1));
 
-    if (targetDate == today) {
-      return 'Hari ini';
-    } else if (targetDate == yesterday) {
-      return 'Kemarin';
-    } else {
-      // Format Tanggal Manual: "22 Nov 2025"
-      const months = [
-        'Jan',
-        'Feb',
-        'Mar',
-        'Apr',
-        'Mei',
-        'Jun',
-        'Jul',
-        'Ags',
-        'Sep',
-        'Okt',
-        'Nov',
-        'Des',
-      ];
-      return '${date.day} ${months[date.month - 1]} ${date.year}';
-    }
+    if (target == today) return 'Hari ini';
+    if (target == yesterday) return 'Kemarin';
+
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Ags',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
   @override
@@ -94,6 +103,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
           ),
         ),
       ),
+
       body: FutureBuilder<List<NotificationModel>>(
         future: _notifFuture,
         builder: (context, snapshot) {
@@ -101,52 +111,28 @@ class _NotificationScreenState extends State<NotificationScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (!snapshot.hasData || snapshot.data!.isEmpty) {
-            return const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.notifications_off_outlined,
-                    size: 60,
-                    color: Colors.grey,
-                  ),
-                  SizedBox(height: 16),
-                  Text(
-                    "Belum ada notifikasi",
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                ],
-              ),
-            );
+            return const _EmptyNotificationView();
           }
 
           final notifs = snapshot.data!;
 
-          // --- LOGIKA PENGELOMPOKAN (GROUPING) ---
-          // Map: "Hari ini" -> [Notif1, Notif2], "22 Nov" -> [Notif3]
-          Map<String, List<NotificationModel>> groupedNotifs = {};
-
-          for (var notif in notifs) {
-            String header = _getGroupHeader(notif.createdAt);
-            if (!groupedNotifs.containsKey(header)) {
-              groupedNotifs[header] = [];
-            }
-            groupedNotifs[header]!.add(notif);
+          // ============ GROUPING ============
+          final Map<String, List<NotificationModel>> grouped = {};
+          for (var n in notifs) {
+            final h = _getGroupHeader(n.createdAt);
+            grouped.putIfAbsent(h, () => []).add(n);
           }
-
-          // Ambil daftar key (tanggal)
-          final headers = groupedNotifs.keys.toList();
+          final headers = grouped.keys.toList();
 
           return ListView.builder(
             itemCount: headers.length,
-            itemBuilder: (context, index) {
-              String header = headers[index];
-              List<NotificationModel> items = groupedNotifs[header]!;
+            itemBuilder: (context, i) {
+              final header = headers[i];
+              final items = grouped[header]!;
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 1. TAMPILKAN HEADER TANGGAL
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
                     child: Text(
@@ -158,9 +144,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       ),
                     ),
                   ),
-
-                  // 2. TAMPILKAN LIST NOTIFIKASI DI BAWAHNYA
-                  ...items.map((notif) => _buildNotifTile(notif)).toList(),
+                  ...items.map(_buildNotifTile).toList(),
                 ],
               );
             },
@@ -170,7 +154,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
     );
   }
 
-  // Helper untuk tampilan 1 baris notifikasi
+  // ============================
+  // 1 Baris Notifikasi
+  // ============================
   Widget _buildNotifTile(NotificationModel notif) {
     IconData icon;
     Color color;
@@ -185,14 +171,12 @@ class _NotificationScreenState extends State<NotificationScreen> {
         color = Colors.orange;
         break;
       default:
-        icon = Icons.info;
+        icon = Icons.info_outline;
         color = Colors.blue;
     }
 
     return Container(
-      color: notif.isRead
-          ? Colors.white
-          : Colors.blue[50], // Highlight biru muda jika belum dibaca
+      color: notif.isRead ? Colors.white : Colors.blue.shade50,
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: color.withOpacity(0.1),
@@ -210,26 +194,184 @@ class _NotificationScreenState extends State<NotificationScreen> {
             const SizedBox(height: 4),
             Text(notif.body),
             const SizedBox(height: 6),
-            // Tampilkan JAM saja (karena tanggal sudah di header)
-            Builder(
-              builder: (context) {
-                try {
-                  final date = DateTime.parse(notif.createdAt).toLocal();
-                  // Tampilkan Jam dan Menit saja (karena tanggal sudah di header)
-                  return Text(
-                    DateFormat('HH:mm').format(date),
-                    style: TextStyle(fontSize: 12, color: Colors.grey[500]),
-                  );
-                } catch (e) {
-                  return const Text("-");
-                }
-              },
-            ),
+            _buildTime(notif.createdAt),
           ],
         ),
-        onTap: () {
-          // Opsional: Navigasi ke detail jika perlu
-        },
+        onTap: () => _openQuizFromNotification(notif),
+      ),
+    );
+  }
+
+  Widget _buildTime(String createdAt) {
+    try {
+      final date = DateTime.parse(createdAt).toLocal();
+      return Text(
+        DateFormat('HH:mm').format(date),
+        style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+      );
+    } catch (_) {
+      return const Text("-", style: TextStyle(fontSize: 12));
+    }
+  }
+
+  // ============================
+  // Logic buka kuis dari notif - Cari quiz sesuai urutan notifikasi
+  // ============================
+  Future<void> _openQuizFromNotification(NotificationModel notif) async {
+    try {
+      // 1. Ambil dashboard untuk cari quiz yang sudah dikerjakan
+      final dashboard = await _dataService.fetchStudentDashboard();
+      
+      if (dashboard.recentQuizHistory.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Belum ada riwayat kuis yang dapat ditampilkan.'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        return;
+      }
+      
+      RecentQuizAttempt? targetAttempt;
+      
+      // 2. Coba ambil quiz_id dari extra data notifikasi (jika server include)
+      if (notif.extra != null && notif.extra!.containsKey('quiz_id')) {
+        final quizIdFromExtra = notif.extra!['quiz_id'];
+        int? quizIdValue;
+        
+        // Handle both int dan string dari JSON
+        if (quizIdFromExtra is int) {
+          quizIdValue = quizIdFromExtra;
+        } else if (quizIdFromExtra is String) {
+          quizIdValue = int.tryParse(quizIdFromExtra);
+        }
+        
+        debugPrint('Found quiz_id in extra: $quizIdValue');
+        
+        // Cari quiz dengan ID yang match
+        if (quizIdValue != null) {
+          for (var attempt in dashboard.recentQuizHistory) {
+            if (attempt.quizId == quizIdValue) {
+              targetAttempt = attempt;
+              debugPrint('Matched by quiz_id: "${attempt.quizTitle}" (ID: ${attempt.quizId})');
+              break;
+            }
+          }
+        }
+      }
+      
+      // 3. Jika tidak ketemu via extra, gunakan urutan index
+      if (targetAttempt == null) {
+        final allNotifications = await _dataService.fetchNotifications();
+        
+        debugPrint('Total notifications: ${allNotifications.length}');
+        
+        // Cari index notifikasi yang diklik dalam daftar semua notifikasi
+        int notifIndex = -1;
+        for (int i = 0; i < allNotifications.length; i++) {
+          if (allNotifications[i].id == notif.id) {
+            notifIndex = i;
+            break;
+          }
+        }
+        
+        debugPrint('Clicked notification index: $notifIndex');
+        
+        // Gunakan index untuk mencocokkan dengan quiz attempt
+        if (notifIndex >= 0 && notifIndex < dashboard.recentQuizHistory.length) {
+          targetAttempt = dashboard.recentQuizHistory[notifIndex];
+          debugPrint('Matched by index: "${targetAttempt.quizTitle}" (ID: ${targetAttempt.quizId})');
+        }
+      }
+      
+      // 4. Fallback: cari berdasarkan kecocokan title
+      if (targetAttempt == null) {
+        final notifTextLower = '${notif.title} ${notif.body}'.toLowerCase();
+        
+        for (var attempt in dashboard.recentQuizHistory) {
+          final attemptTitleLower = attempt.quizTitle.toLowerCase();
+          
+          if (notifTextLower.contains(attemptTitleLower) || 
+              attemptTitleLower.contains(notifTextLower)) {
+            targetAttempt = attempt;
+            debugPrint('Matched by title: "${attempt.quizTitle}" (ID: ${attempt.quizId})');
+            break;
+          }
+        }
+      }
+      
+      // 5. Fallback terakhir: gunakan quiz paling baru
+      if (targetAttempt == null) {
+        targetAttempt = dashboard.recentQuizHistory[0];
+        debugPrint('Using most recent quiz: "${targetAttempt.quizTitle}" (ID: ${targetAttempt.quizId})');
+      }
+      
+      // 6. Validasi dan buka quiz
+      if (targetAttempt == null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Tidak dapat menemukan kuis yang sesuai.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+      
+      final quizId = targetAttempt.quizId;
+      final quizTitle = targetAttempt.quizTitle;
+      
+      if (quizId == null || quizId <= 0) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('ID kuis tidak valid dari server.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+      
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => QuizWelcomeScreen(
+            quizId: quizId,
+            quizTitle: quizTitle,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      debugPrint('Error opening quiz: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal membuka kuis: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+}
+
+// ============================
+// View placeholder empty
+// ============================
+class _EmptyNotificationView extends StatelessWidget {
+  const _EmptyNotificationView();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.notifications_off_outlined, size: 60, color: Colors.grey),
+          SizedBox(height: 16),
+          Text("Belum ada notifikasi", style: TextStyle(color: Colors.grey)),
+        ],
       ),
     );
   }

@@ -89,22 +89,6 @@ class _StudentProgressScreenState extends State<StudentProgressScreen> {
                           Colors.purple,
                         ),
                       ),
-                      // wrapCard(
-                      //   _buildStatCard(
-                      //     'Streak Terpanjang',
-                      //     '0 hari',
-                      //     Icons.local_fire_department_outlined,
-                      //     Colors.orange,
-                      //   ),
-                      // ),
-                      // wrapCard(
-                      //   _buildStatCardWithImage(
-                      //     'Favorit',
-                      //     'Bahasa',
-                      //     'assets/images/icon_bahasa.png',
-                      //     Colors.blue,
-                      //   ),
-                      // ),
                     ];
 
                     if (width >= 900) {
@@ -119,7 +103,7 @@ class _StudentProgressScreenState extends State<StudentProgressScreen> {
                     }
 
                     const spacing = 12.0;
-                    final childWidth = (width - spacing) / 2;
+                    final childWidth = (width - spacing);
 
                     return Wrap(
                       spacing: spacing,
@@ -132,15 +116,7 @@ class _StudentProgressScreenState extends State<StudentProgressScreen> {
                   },
                 ),
 
-                // 3. Progres Kursus Kamu
-                _buildSectionTitle('Progres Kursus Kamu'),
-                if (dashboard.courseProgress.isEmpty)
-                  _buildEmptyState('Kamu belum mendaftar kursus apapun.'),
-                ...dashboard.courseProgress.map(
-                  (item) => _buildCourseProgressCard(item),
-                ),
-
-                // 4. Riwayat Kuis Terbaru
+                // Riwayat Kuis Terbaru
                 _buildSectionTitle('Riwayat Kuis Terbaru'),
                 if (dashboard.recentQuizHistory.isEmpty)
                   _buildEmptyState('Kamu belum mengerjakan kuis apapun.'),
@@ -299,109 +275,109 @@ class _StudentProgressScreenState extends State<StudentProgressScreen> {
     );
   }
 
-  Widget _buildStatCardWithImage(
-    String title,
-    String value,
-    String imagePath,
-    Color color,
-  ) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-      child: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // 🖼️ Gambar pengganti ikon
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: color.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(6.0),
-                child: Image.asset(imagePath, fit: BoxFit.contain),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    value,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    title,
-                    style: TextStyle(color: Colors.grey[600], fontSize: 13),
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  // Widget _buildStatCardWithImage(
+  //   String title,
+  //   String value,
+  //   String imagePath,
+  //   Color color,
+  // ) {
+  //   return Card(
+  //     elevation: 2,
+  //     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+  //     child: Padding(
+  //       padding: const EdgeInsets.all(12.0),
+  //       child: Row(
+  //         crossAxisAlignment: CrossAxisAlignment.center,
+  //         children: [
+  //           // 🖼️ Gambar pengganti ikon
+  //           Container(
+  //             width: 44,
+  //             height: 44,
+  //             decoration: BoxDecoration(
+  //               color: color.withOpacity(0.1),
+  //               borderRadius: BorderRadius.circular(10),
+  //             ),
+  //             child: Padding(
+  //               padding: const EdgeInsets.all(6.0),
+  //               child: Image.asset(imagePath, fit: BoxFit.contain),
+  //             ),
+  //           ),
+  //           const SizedBox(width: 10),
+  //           Expanded(
+  //             child: Column(
+  //               crossAxisAlignment: CrossAxisAlignment.start,
+  //               mainAxisAlignment: MainAxisAlignment.center,
+  //               children: [
+  //                 Text(
+  //                   value,
+  //                   style: const TextStyle(
+  //                     fontSize: 20,
+  //                     fontWeight: FontWeight.bold,
+  //                   ),
+  //                 ),
+  //                 Text(
+  //                   title,
+  //                   style: TextStyle(color: Colors.grey[600], fontSize: 13),
+  //                   overflow: TextOverflow.ellipsis,
+  //                   maxLines: 1,
+  //                 ),
+  //               ],
+  //             ),
+  //           ),
+  //         ],
+  //       ),
+  //     ),
+  //   );
+  // }
 
-  Widget _buildCourseProgressCard(CourseProgressItem item) {
-    return Card(
-      elevation: 2,
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              item.courseTitle,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: LinearProgressIndicator(
-                    value: item.progressPercentage / 100,
-                    backgroundColor: Colors.grey[300],
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                      Colors.green,
-                    ),
-                    minHeight: 10,
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  '${item.progressPercentage}%',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Selesai ${item.completedLessons} dari ${item.totalLessons} materi.',
-              style: TextStyle(color: Colors.grey[600]),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  // Widget _buildCourseProgressCard(CourseProgressItem item) {
+  //   return Card(
+  //     elevation: 2,
+  //     margin: const EdgeInsets.only(bottom: 12),
+  //     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+  //     child: Padding(
+  //       padding: const EdgeInsets.all(16.0),
+  //       child: Column(
+  //         crossAxisAlignment: CrossAxisAlignment.start,
+  //         children: [
+  //           Text(
+  //             item.courseTitle,
+  //             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+  //           ),
+  //           const SizedBox(height: 12),
+  //           Row(
+  //             children: [
+  //               Expanded(
+  //                 child: LinearProgressIndicator(
+  //                   value: item.progressPercentage / 100,
+  //                   backgroundColor: Colors.grey[300],
+  //                   valueColor: const AlwaysStoppedAnimation<Color>(
+  //                     Colors.green,
+  //                   ),
+  //                   minHeight: 10,
+  //                   borderRadius: BorderRadius.circular(5),
+  //                 ),
+  //               ),
+  //               const SizedBox(width: 12),
+  //               Text(
+  //                 '${item.progressPercentage}%',
+  //                 style: const TextStyle(
+  //                   fontWeight: FontWeight.bold,
+  //                   fontSize: 16,
+  //                 ),
+  //               ),
+  //             ],
+  //           ),
+  //           const SizedBox(height: 8),
+  //           Text(
+  //             'Selesai ${item.completedLessons} dari ${item.totalLessons} materi.',
+  //             style: TextStyle(color: Colors.grey[600]),
+  //           ),
+  //         ],
+  //       ),
+  //     ),
+  //   );
+  // }
 
   Widget _buildQuizHistoryTile(RecentQuizAttempt item) {
     final scoreColor = item.score >= 80
