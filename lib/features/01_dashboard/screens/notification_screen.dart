@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/models/notification_model.dart';
-import '../../../core/models/student_dashboard_model.dart';
 import '../../../core/services/data_service.dart';
 import '../../../core/providers/auth_provider.dart';
 import 'package:intl/intl.dart';
@@ -175,29 +174,35 @@ class _NotificationScreenState extends State<NotificationScreen> {
         color = Colors.blue;
     }
 
-    return Container(
-      color: notif.isRead ? Colors.white : Colors.blue.shade50,
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: color.withOpacity(0.1),
-          child: Icon(icon, color: color),
-        ),
-        title: Text(
-          notif.title,
-          style: TextStyle(
-            fontWeight: notif.isRead ? FontWeight.normal : FontWeight.bold,
+    return GestureDetector(
+      onTap: () {
+        debugPrint('Notifikasi diklik: "${notif.title}"');
+        _openQuizFromNotification(notif);
+      },
+      child: Container(
+        color: notif.isRead ? Colors.white : Colors.blue.shade50,
+        child: ListTile(
+          leading: CircleAvatar(
+            backgroundColor: color.withOpacity(0.1),
+            child: Icon(icon, color: color),
           ),
+          title: Text(
+            notif.title,
+            style: TextStyle(
+              fontWeight: notif.isRead ? FontWeight.normal : FontWeight.bold,
+            ),
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 4),
+              Text(notif.body),
+              const SizedBox(height: 6),
+              _buildTime(notif.createdAt),
+            ],
+          ),
+          enabled: true,
         ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 4),
-            Text(notif.body),
-            const SizedBox(height: 6),
-            _buildTime(notif.createdAt),
-          ],
-        ),
-        onTap: () => _openQuizFromNotification(notif),
       ),
     );
   }
@@ -215,137 +220,187 @@ class _NotificationScreenState extends State<NotificationScreen> {
   }
 
   // ============================
-  // Logic buka kuis dari notif - Cari quiz sesuai urutan notifikasi
+  // Logic buka kuis dari notif
   // ============================
   Future<void> _openQuizFromNotification(NotificationModel notif) async {
     try {
-      // 1. Ambil dashboard untuk cari quiz yang sudah dikerjakan
-      final dashboard = await _dataService.fetchStudentDashboard();
-      
-      if (dashboard.recentQuizHistory.isEmpty) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Belum ada riwayat kuis yang dapat ditampilkan.'),
-            backgroundColor: Colors.orange,
-          ),
-        );
+      if (!mounted) {
+        debugPrint('⚠️ Context tidak valid (unmounted)');
         return;
       }
-      
-      RecentQuizAttempt? targetAttempt;
-      
-      // 2. Coba ambil quiz_id dari extra data notifikasi (jika server include)
-      if (notif.extra != null && notif.extra!.containsKey('quiz_id')) {
-        final quizIdFromExtra = notif.extra!['quiz_id'];
-        int? quizIdValue;
-        
-        // Handle both int dan string dari JSON
-        if (quizIdFromExtra is int) {
-          quizIdValue = quizIdFromExtra;
-        } else if (quizIdFromExtra is String) {
-          quizIdValue = int.tryParse(quizIdFromExtra);
-        }
-        
-        debugPrint('Found quiz_id in extra: $quizIdValue');
-        
-        // Cari quiz dengan ID yang match
-        if (quizIdValue != null) {
-          for (var attempt in dashboard.recentQuizHistory) {
-            if (attempt.quizId == quizIdValue) {
-              targetAttempt = attempt;
-              debugPrint('Matched by quiz_id: "${attempt.quizTitle}" (ID: ${attempt.quizId})');
-              break;
+
+      // Tampilkan loading dialog
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()),
+      );
+
+      try {
+        int? quizIdToOpen;
+        String? quizTitleToOpen;
+
+        debugPrint('=== Opening Notification ===');
+        debugPrint('Title: "${notif.title}"');
+        debugPrint('Body: "${notif.body}"');
+        debugPrint('Extra: ${notif.extra}');
+
+        // **PRIORITAS 1: Gunakan quiz_id dari extra - PALING RELIABLE**
+        if (notif.extra != null && notif.extra!.containsKey('quiz_id')) {
+          final quizIdFromExtra = notif.extra!['quiz_id'];
+          int? quizIdValue;
+
+          if (quizIdFromExtra is int) {
+            quizIdValue = quizIdFromExtra;
+          } else if (quizIdFromExtra is String) {
+            quizIdValue = int.tryParse(quizIdFromExtra);
+          }
+
+          if (quizIdValue != null && quizIdValue > 0) {
+            debugPrint('✓ Found quiz_id in extra: $quizIdValue');
+            debugPrint('→ Fetching quiz details from API...');
+
+            // Fetch quiz details langsung dari API (tidak perlu recentQuizHistory)
+            try {
+              final quizDetails = await _dataService.fetchQuizDetails(
+                quizIdValue,
+              );
+              quizIdToOpen = quizDetails.quizId;
+              quizTitleToOpen = quizDetails.title;
+              debugPrint(
+                '✓ Successfully fetched from API: "$quizTitleToOpen" (ID: $quizIdToOpen)',
+              );
+            } catch (apiError) {
+              debugPrint('⚠️ API fetch failed: $apiError');
+              // Fallback: coba dari recentQuizHistory jika API gagal
+              final dashboard = await _dataService.fetchStudentDashboard();
+              for (var attempt in dashboard.recentQuizHistory) {
+                if (attempt.quizId == quizIdValue) {
+                  quizIdToOpen = attempt.quizId;
+                  quizTitleToOpen = attempt.quizTitle;
+                  debugPrint(
+                    '✓ Fallback to recentQuizHistory: "$quizTitleToOpen"',
+                  );
+                  break;
+                }
+              }
             }
           }
         }
-      }
-      
-      // 3. Jika tidak ketemu via extra, gunakan urutan index
-      if (targetAttempt == null) {
-        final allNotifications = await _dataService.fetchNotifications();
-        
-        debugPrint('Total notifications: ${allNotifications.length}');
-        
-        // Cari index notifikasi yang diklik dalam daftar semua notifikasi
-        int notifIndex = -1;
-        for (int i = 0; i < allNotifications.length; i++) {
-          if (allNotifications[i].id == notif.id) {
-            notifIndex = i;
-            break;
+
+        // **PRIORITAS 2: Jika extra tidak ada, cari dari dashboard**
+        if (quizIdToOpen == null) {
+          debugPrint('→ Extra quiz_id not found, searching in dashboard...');
+          final dashboard = await _dataService.fetchStudentDashboard();
+
+          if (dashboard.recentQuizHistory.isEmpty) {
+            Navigator.pop(context);
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Belum ada riwayat kuis yang dapat ditampilkan.'),
+                backgroundColor: Colors.orange,
+              ),
+            );
+            return;
+          }
+
+          debugPrint('Available quizzes:');
+          for (var q in dashboard.recentQuizHistory) {
+            debugPrint('  - "${q.quizTitle}" (ID: ${q.quizId})');
+          }
+
+          // Cari berdasarkan title match di body
+          if (notif.body.isNotEmpty) {
+            final bodyLower = notif.body.toLowerCase();
+            for (var attempt in dashboard.recentQuizHistory) {
+              final titleLower = attempt.quizTitle.toLowerCase();
+              if (bodyLower.contains(titleLower) && titleLower.length > 2) {
+                quizIdToOpen = attempt.quizId;
+                quizTitleToOpen = attempt.quizTitle;
+                debugPrint('✓ Matched by body title: "$quizTitleToOpen"');
+                break;
+              }
+            }
+          }
+
+          // Cari berdasarkan title match di notif title
+          if (quizIdToOpen == null && notif.title.isNotEmpty) {
+            final notifTitleLower = notif.title.toLowerCase();
+            for (var attempt in dashboard.recentQuizHistory) {
+              final attemptTitleLower = attempt.quizTitle.toLowerCase();
+              if (notifTitleLower.contains(attemptTitleLower) &&
+                  attemptTitleLower.length > 2) {
+                quizIdToOpen = attempt.quizId;
+                quizTitleToOpen = attempt.quizTitle;
+                debugPrint('✓ Matched by notif title: "$quizTitleToOpen"');
+                break;
+              }
+            }
           }
         }
-        
-        debugPrint('Clicked notification index: $notifIndex');
-        
-        // Gunakan index untuk mencocokkan dengan quiz attempt
-        if (notifIndex >= 0 && notifIndex < dashboard.recentQuizHistory.length) {
-          targetAttempt = dashboard.recentQuizHistory[notifIndex];
-          debugPrint('Matched by index: "${targetAttempt.quizTitle}" (ID: ${targetAttempt.quizId})');
+
+        // Validasi hasil
+        if (quizIdToOpen == null || quizTitleToOpen == null) {
+          Navigator.pop(context);
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Tidak dapat menemukan quiz: "${notif.title}".\n'
+                'Pastikan quiz sudah pernah dikerjakan.',
+              ),
+              backgroundColor: Colors.red,
+              duration: const Duration(seconds: 4),
+            ),
+          );
+          return;
         }
-      }
-      
-      // 4. Fallback: cari berdasarkan kecocokan title
-      if (targetAttempt == null) {
-        final notifTextLower = '${notif.title} ${notif.body}'.toLowerCase();
-        
-        for (var attempt in dashboard.recentQuizHistory) {
-          final attemptTitleLower = attempt.quizTitle.toLowerCase();
-          
-          if (notifTextLower.contains(attemptTitleLower) || 
-              attemptTitleLower.contains(notifTextLower)) {
-            targetAttempt = attempt;
-            debugPrint('Matched by title: "${attempt.quizTitle}" (ID: ${attempt.quizId})');
-            break;
-          }
+
+        if (quizIdToOpen <= 0) {
+          Navigator.pop(context);
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('ID kuis tidak valid.'),
+              backgroundColor: Colors.red,
+            ),
+          );
+          return;
         }
-      }
-      
-      // 5. Fallback terakhir: gunakan quiz paling baru
-      if (targetAttempt == null) {
-        targetAttempt = dashboard.recentQuizHistory[0];
-        debugPrint('Using most recent quiz: "${targetAttempt.quizTitle}" (ID: ${targetAttempt.quizId})');
-      }
-      
-      // 6. Validasi dan buka quiz
-      if (targetAttempt == null) {
+
+        Navigator.pop(context); // Tutup loading
+
+        if (!mounted) return;
+
+        debugPrint('→ Navigate to: $quizTitleToOpen (ID: $quizIdToOpen)');
+
+        // Navigasi ke quiz
+        if (mounted) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => QuizWelcomeScreen(
+                quizId: quizIdToOpen!,
+                quizTitle: quizTitleToOpen!,
+              ),
+            ),
+          );
+        }
+      } catch (innerError) {
+        Navigator.pop(context);
+        debugPrint('❌ Inner Error: $innerError');
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Tidak dapat menemukan kuis yang sesuai.'),
+          SnackBar(
+            content: Text('Error: $innerError'),
             backgroundColor: Colors.red,
           ),
         );
-        return;
       }
-      
-      final quizId = targetAttempt.quizId;
-      final quizTitle = targetAttempt.quizTitle;
-      
-      if (quizId == null || quizId <= 0) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('ID kuis tidak valid dari server.'),
-            backgroundColor: Colors.red,
-          ),
-        );
-        return;
-      }
-      
-      if (!mounted) return;
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => QuizWelcomeScreen(
-            quizId: quizId,
-            quizTitle: quizTitle,
-          ),
-        ),
-      );
     } catch (e) {
+      debugPrint('❌ Outer Error: $e');
       if (!mounted) return;
-      debugPrint('Error opening quiz: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Gagal membuka kuis: $e'),

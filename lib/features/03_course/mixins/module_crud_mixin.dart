@@ -25,7 +25,10 @@ mixin ModuleCrudMixin<T extends StatefulWidget> on State<T> {
             autofocus: true,
           ),
           actions: [
-            TextButton(child: const Text('Batal'), onPressed: () => Navigator.of(context).pop()),
+            TextButton(
+              child: const Text('Batal'),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
             ElevatedButton(
               child: const Text('Simpan'),
               onPressed: () async {
@@ -40,7 +43,12 @@ mixin ModuleCrudMixin<T extends StatefulWidget> on State<T> {
                   refreshData(); // Refresh list
                 } catch (e) {
                   if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Colors.red));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(e.toString()),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
                 }
               },
             ),
@@ -56,28 +64,41 @@ mixin ModuleCrudMixin<T extends StatefulWidget> on State<T> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Hapus Modul?'),
-        content: Text('Anda yakin ingin menghapus "${module.title}"? Semua materi di dalamnya akan ikut terhapus.'),
+        content: Text(
+          'Anda yakin ingin menghapus "${module.title}"? Semua materi di dalamnya akan ikut terhapus.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () async {
               try {
                 await dataService.deleteModule(
-                  courseId: courseId, 
-                  moduleId: module.moduleId
+                  courseId: courseId,
+                  moduleId: module.moduleId,
                 );
-                
+
                 if (!mounted) return;
                 Navigator.pop(ctx); // 1. Pop dialog
-                refreshData();     // 2. Refresh list
+                refreshData(); // 2. Refresh list
 
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Modul berhasil dihapus!'), backgroundColor: Colors.green)
+                  const SnackBar(
+                    content: Text('Modul berhasil dihapus!'),
+                    backgroundColor: Colors.green,
+                  ),
                 );
               } catch (e) {
                 if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Colors.red));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(e.toString()),
+                    backgroundColor: Colors.red,
+                  ),
+                );
                 Navigator.pop(ctx);
               }
             },
@@ -91,7 +112,7 @@ mixin ModuleCrudMixin<T extends StatefulWidget> on State<T> {
   // --- [BARU] FUNGSI UNTUK EDIT NAMA MODUL ---
   void showEditModuleDialog(Module module) {
     final titleController = TextEditingController(text: module.title);
-    
+
     showDialog(
       context: context,
       builder: (ctx) {
@@ -106,38 +127,48 @@ mixin ModuleCrudMixin<T extends StatefulWidget> on State<T> {
                 autofocus: true,
               ),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Batal'),
+                ),
                 ElevatedButton(
                   onPressed: () async {
                     if (titleController.text.isEmpty) return;
-                    
+
                     try {
                       await dataService.updateModule(
                         courseId: courseId,
                         moduleId: module.moduleId,
                         title: titleController.text,
                       );
-                      
+
                       if (!mounted) return;
                       Navigator.pop(ctx);
                       refreshData(); // Refresh list
-                      
+
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Modul berhasil diperbarui!'), backgroundColor: Colors.green)
+                        const SnackBar(
+                          content: Text('Modul berhasil diperbarui!'),
+                          backgroundColor: Colors.green,
+                        ),
                       );
                     } catch (e) {
                       if (!mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Colors.red));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(e.toString()),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
                     }
                   },
                   child: const Text('Simpan'),
                 ),
               ],
             );
-          }
+          },
         );
-      }
+      },
     );
   }
 }
-

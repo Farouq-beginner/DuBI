@@ -67,19 +67,19 @@ class RecentQuizAttempt {
   factory RecentQuizAttempt.fromJson(Map<String, dynamic> json) {
     int? quizId;
     String quizTitle = 'Kuis Dihapus';
-    
+
     // Coba ambil dari json['quiz']
     if (json['quiz'] != null) {
       final quiz = json['quiz'] as Map<String, dynamic>;
       quizId = quiz['id'] ?? quiz['quiz_id'];
       quizTitle = quiz['title'] ?? 'Kuis Dihapus';
     }
-    
+
     // Fallback ke json['quiz_id'] jika quiz object tidak ada
     if (quizId == null && json['quiz_id'] != null) {
       quizId = json['quiz_id'];
     }
-    
+
     return RecentQuizAttempt(
       attemptId: json['attempt_id'],
       quizId: quizId,
